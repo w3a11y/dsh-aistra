@@ -1,0 +1,9 @@
+- insert:
+    - id: aistra
+      name: 'dsh-aistra'
+      config:
+        modelDirs:
+          - '~/Models'
+        contextSize: 65536
+        speculative: auto
+        idleUnloadMinutes: 20

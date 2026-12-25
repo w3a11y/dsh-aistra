@@ -1,0 +1,24 @@
+{
+  "name": "dsh-aistra",
+  "version": "0.2.0",
+  "description": "Aistra: run local GGUF models inside DeepSeek Harness with a built-in, auto-tuned llama.cpp engine.",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": ["index.js", "client.js", "lib", "cordis.patch.yml", "locale/*.json", "icon.svg", "README.md"],
+  "engines": { "dsh": "^0.3.0-rc.5" },
+  "dsh": {
+    "bundle": { "patch": "./cordis.patch.yml" },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": ["@deepseek-ai/dsh-client-ui-settings-models"]
+    }
+  }
+}
