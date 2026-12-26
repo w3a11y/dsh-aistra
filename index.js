@@ -251,6 +251,7 @@ export function apply(ctx, config) {
         const route = new URL(String(req.url), 'http://localhost').pathname.slice(API_PATH.length)
         try {
           if (route === '/state' && req.method === 'GET') { sendJson(res, 200, { ok: true, state: await fresh() }); return }
+          if (route === '/engine' && req.method === 'GET') { sendJson(res, 200, { ok: true, now: Date.now(), engine: operations.engineState() }); return }
           if (route === '/action' && req.method === 'POST') {
             const body = await readJsonBody(req)
             if (!Object.hasOwn(actions, body.action)) throw new OperationError(`Unknown action "${body.action}".`)

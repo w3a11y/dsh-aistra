@@ -1,4 +1,5 @@
-// Browser half of Aistra: the "Run local model" panel in Settings > Models.
+// Browser half of Aistra: the "Run local model" panel in Settings > Models, and the model status
+// entry below the message box of a session.
 // It talks to the Host half over aistra/api and holds no model logic of its own.
 window.__ModuleLoader__.load({
   id: 'dsh-aistra',
@@ -29,28 +30,42 @@ window.__ModuleLoader__.load({
       graphicsUsed: '{used} of {total} GB in use',
       graphicsLoad: '{load}% busy',
       graphicsTemperature: '{temperature} °C',
-      engine: 'Model status',
       engineIdle: 'No model is loaded.',
+      engineIdleHint: 'A model loads when you send it a message.',
       engineDownload: 'Downloading the engine. This happens once.',
       engineDownloadProgress: '{received} of {total} MB',
-      engineLoading: 'Loading {name}.',
-      engineLoadingTime: '{seconds} s so far. Recently used files load in seconds; others can take several minutes.',
+      engineLoadingNote: 'Recently used files load in seconds; others can take several minutes.',
       barDownload: 'Engine download',
       barLoading: 'Loading model',
-      engineLoaded: '{name}',
-      engineReady: 'Ready. Choose it in the model picker under "Aistra (local)".',
-      engineAnswering: 'Answering a message now.',
       engineReading: 'Reading the prompt.',
       engineReadingProgress: '{processed} of {total} tokens',
       barReading: 'Reading the prompt',
       engineRestored: 'Continued from the prompt cache on disk: {tokens} tokens restored in {seconds} s.',
       engineContext: '{context} tokens of context',
-      engineMemory: 'Using about {gpu} GB of graphics memory and {ram} GB of system memory.',
-      engineMemoryRam: 'Using {ram} GB of system memory.',
-      engineCache: 'Expert cache: {cache} GB of graphics memory holds the most used experts ({percent}% of all).',
       engineSpeed: 'Last answer: {speed} tokens per second. Prompt: {prompt} tokens, {reused} reused without reading again.',
       engineReload: 'Its settings changed. Reload to use them.',
       engineError: 'Loading failed: {message}',
+      statusTitle: 'Aistra model status',
+      pill: 'Aistra',
+      pill_idle: 'Not loaded',
+      pill_ready: 'Ready',
+      pill_answering: 'Answering',
+      pill_reading: 'Reading prompt {percent}%',
+      pill_loading: 'Loading model',
+      pill_download: 'Downloading engine {percent}%',
+      pill_downloadUnknown: 'Downloading engine',
+      pill_reload: 'Reload needed',
+      pill_failed: 'Load failed',
+      meterContext: 'Context window',
+      meterContextValue: '{used} of {total} tokens',
+      meterContextNote: 'Past {limit} tokens DSH condenses the conversation to keep room for the answer.',
+      meterGraphics: 'Graphics memory',
+      meterExperts: 'Experts on the graphics card',
+      meterExpertsValue: '{percent}% · {cache} GB',
+      meterExpertsNote: 'The more of them fit, the faster the answers. A smaller context window leaves room for more.',
+      meterMemory: 'System memory',
+      meterValue: '{used} of {total} GB',
+      meterMemoryNote: 'The model uses {ram} GB.',
       placement_gpu: 'Runs entirely on the graphics card',
       'placement_gpu+cpu-experts': 'Main layers on the graphics card, experts in system memory',
       'placement_auto-fit': 'Too large for the graphics card alone: part runs from system memory, which is slower',
@@ -122,8 +137,8 @@ window.__ModuleLoader__.load({
 .aistra-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
 .aistra-tile { box-sizing: border-box; min-width: 0; border: 0.5px solid var(--dsw-alias-border-l3); border-radius: var(--dsw-radius-md); padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
 .aistra-tile-label { font-size: 11px; line-height: 16px; color: var(--dsw-alias-label-tertiary); }
-.aistra-bar { height: 6px; border-radius: 3px; background: var(--dsw-alias-border-l3); overflow: hidden; }
-.aistra-bar-fill { height: 100%; border-radius: 3px; background: var(--dsw-alias-state-business-primary); transition: width 0.3s; }
+.aistra-bar { display: block; height: 6px; border-radius: 3px; background: var(--dsw-alias-border-l3); overflow: hidden; }
+.aistra-bar-fill { display: block; height: 100%; border-radius: 3px; background: var(--dsw-alias-state-business-primary); transition: width 0.3s; }
 .aistra-bar-fill[data-tone='warn'] { background: var(--dsw-alias-state-warn-label); }
 .aistra-bar-fill[data-tone='danger'] { background: var(--dsw-alias-state-error-primary); }
 .aistra-bar[data-indeterminate] .aistra-bar-fill { width: 35%; animation: aistra-slide 1.4s ease-in-out infinite; }
@@ -155,6 +170,28 @@ select.aistra-input { appearance: none; padding-right: 32px; background-image: u
 .aistra-switch[aria-checked='true'] { background: var(--dsw-alias-state-business-primary); }
 .aistra-switch[aria-checked='true']::before { transform: translateX(14px); }
 .aistra-switch:disabled { opacity: 0.4; cursor: default; }
+.aistra-pill-anchor { display: inline-flex; min-width: 0; font-size: calc(var(--dsh-content-font-size-secondary, 13px) - 1px); line-height: calc(20px + var(--dsh-content-font-delta-secondary, 0px)); }
+.aistra-pill { display: inline-flex; align-items: center; gap: 6px; box-sizing: border-box; max-width: 100%; padding: 1px 8px; border: none; border-radius: var(--dsw-radius-sm); background: transparent; color: var(--dsw-alias-label-tertiary); font: inherit; font-variant-numeric: tabular-nums; line-height: inherit; white-space: nowrap; cursor: pointer; }
+.aistra-pill svg { width: 14px; height: 14px; flex: none; }
+.aistra-pill[aria-expanded='true'] { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-secondary); }
+@media (hover: hover) { .aistra-pill:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-secondary); } }
+.aistra-pill:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary)); }
+.aistra-pill-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.aistra-pill-sep { margin: 0 6px; color: var(--dsw-alias-separator-primary); }
+.aistra-pill .aistra-bar { flex: none; width: 40px; height: 4px; }
+.aistra-pill .aistra-dot { width: 6px; height: 6px; }
+.aistra-status { position: fixed; z-index: 1100; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; width: min(340px, calc(100vw - 24px)); height: fit-content; min-height: 0; max-height: calc(100dvh - 12px - max(12px, var(--dsh-frame-overlay-top, 12px))); margin: 0; padding: 16px; border: 0; border-radius: var(--dsw-radius-lg); background: var(--dsw-specific-menu); backdrop-filter: var(--dsw-menu-backdrop-filter); --dsw-elevation-stroke-color: var(--dsw-alias-border-l1); box-shadow: var(--dsw-elevation-prominent); font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-secondary); cursor: default; overflow-x: hidden; overflow-y: auto; position-area: none; top: max(12px, var(--dsh-frame-overlay-top, 12px)); bottom: calc(anchor(top) + 8px); left: anchor(left); right: 12px; align-self: end; justify-self: start; position-try-fallbacks: --aistra-status-window, --aistra-status-below; }
+@position-try --aistra-status-window { position-area: none; top: max(12px, var(--dsh-frame-overlay-top, 12px)); bottom: calc(anchor(top) + 8px); left: 12px; right: 12px; margin: 0; align-self: safe end; justify-self: safe end; }
+@position-try --aistra-status-below { top: calc(anchor(bottom) + 8px); bottom: 12px; align-self: start; }
+.aistra-status-title { display: flex; justify-content: space-between; gap: 16px; color: var(--dsw-alias-label-primary); font-weight: 500; }
+.aistra-status-title-label { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.aistra-status-title-label svg { width: 14px; height: 14px; flex: none; }
+.aistra-status-rule { margin-top: -4px; border-top: 0.5px solid var(--dsw-alias-border-l2); }
+.aistra-status .aistra-strong { color: var(--dsw-alias-label-primary); }
+.aistra-meter { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.aistra-meter-head { display: flex; justify-content: space-between; gap: 12px; color: var(--dsw-alias-label-tertiary); }
+.aistra-meter-value { color: var(--dsw-alias-label-secondary); font-variant-numeric: tabular-nums; text-align: right; }
+.aistra-meter-note { margin: 0; font-size: 11px; line-height: 16px; color: var(--dsw-alias-label-tertiary); overflow-wrap: anywhere; }
 `
 
     const gb = bytes => (bytes / 1024 ** 3).toFixed(1)
@@ -168,13 +205,15 @@ select.aistra-input { appearance: none; padding-right: 32px; background-image: u
         h('path', { d: 'M5.5 1v2M8.5 1v2M5.5 11v2M8.5 11v2M1 5.5h2M1 8.5h2M11 5.5h2M11 8.5h2', stroke: 'currentColor', strokeWidth: 1.1, strokeLinecap: 'round' }))
     }
 
-    function bar(label, fraction, indeterminate) {
+    /** `tone` colours the fill: by default from how full the bar is; 'none' for progress and shares that are not a warning when high. */
+    function bar(label, fraction, indeterminate, tone) {
       const value = Math.max(0, Math.min(1, fraction ?? 0))
-      const tone = value > 0.95 ? 'danger' : value > 0.85 ? 'warn' : undefined
-      return h('div', {
+      const shown = tone === 'none' ? undefined : tone ?? (value > 0.95 ? 'danger' : value > 0.85 ? 'warn' : undefined)
+      // Spans, so the bar is also valid inside a button.
+      return h('span', {
         className: 'aistra-bar', role: 'progressbar', 'aria-label': label,
         ...indeterminate ? { 'data-indeterminate': '' } : { 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': Math.round(value * 100) },
-      }, h('div', { className: 'aistra-bar-fill', 'data-tone': tone, style: indeterminate ? undefined : { width: `${(value * 100).toFixed(1)}%` } }))
+      }, h('span', { className: 'aistra-bar-fill', 'data-tone': shown, style: indeterminate ? undefined : { width: `${(value * 100).toFixed(1)}%` } }))
     }
 
     function button(label, onClick, options = {}) {
@@ -231,64 +270,149 @@ select.aistra-input { appearance: none; padding-right: 32px; background-image: u
         h('div', { className: 'aistra-grid' }, tiles))
     }
 
-    function engineSection(t, data, busy, actions) {
+    /** What the engine is doing, as one state with the text and progress the status entry shows. */
+    function engineSummary(t, data) {
       const engine = data.engine
-      const children = []
       if (engine.download) {
         const total = engine.download.totalMiB
-        children.push(h('p', { className: 'aistra-text', key: 'text' }, t('engineDownload')))
-        children.push(h(React.Fragment, { key: 'bar' }, bar(t('barDownload'), total > 0 ? engine.download.receivedMiB / total : 0, !(total > 0))))
-        // Text that changes on every refresh stays out of the announced region.
-        children.push(h('p', { className: 'aistra-text', key: 'progress', 'aria-live': 'off' }, t('engineDownloadProgress', { received: engine.download.receivedMiB, total })))
-        children.push(h('div', { className: 'aistra-row', key: 'actions' }, button(t('cancel'), actions.unload, { disabled: busy })))
+        const fraction = total > 0 ? engine.download.receivedMiB / total : undefined
+        return { state: 'download', dot: 'busy', progress: true, fraction, text: fraction === undefined ? t('pill_downloadUnknown') : t('pill_download', { percent: Math.round(fraction * 100) }) }
+      }
+      if (engine.loading) return { state: 'loading', dot: 'busy', progress: true, text: t('pill_loading') }
+      if (engine.loaded) {
+        if (engine.reading) {
+          const fraction = engine.reading.total > 0 ? engine.reading.processed / engine.reading.total : 0
+          return { state: 'reading', dot: 'busy', progress: true, fraction, text: t('pill_reading', { percent: Math.floor(fraction * 100) }) }
+        }
+        if (engine.activeRequests > 0) return { state: 'answering', dot: 'busy', text: t('pill_answering') }
+        if (engine.loaded.needsReload) return { state: 'reload', dot: 'on', text: t('pill_reload') }
+        return { state: 'ready', dot: 'on', text: t('pill_ready') }
+      }
+      if (engine.lastError) return { state: 'failed', text: t('pill_failed') }
+      return { state: 'idle', text: t('pill_idle') }
+    }
+
+    /** One labelled bar: the name left, the reading right, the bar below, an optional note under it. */
+    function meter(key, label, value, fraction, options = {}) {
+      return h('div', { className: 'aistra-meter', key },
+        h('div', { className: 'aistra-meter-head' },
+          h('span', null, label),
+          // Readings change on every refresh; they stay out of announced regions.
+          h('span', { className: 'aistra-meter-value', 'aria-live': 'off' }, value)),
+        bar(label, fraction, options.indeterminate === true, options.tone),
+        options.note ? h('p', { className: 'aistra-meter-note' }, options.note) : null)
+    }
+
+    /** Progress of an engine download or a model load, for the model card and the status entry. */
+    function loadProgress(t, data) {
+      const engine = data.engine
+      if (engine.download) {
+        const total = engine.download.totalMiB
+        return meter('download', t('barDownload'), t('engineDownloadProgress', { received: engine.download.receivedMiB, total }), total > 0 ? engine.download.receivedMiB / total : 0, { indeterminate: !(total > 0), tone: 'none', note: t('engineDownload') })
+      }
+      if (engine.loading) {
+        const seconds = Math.max(0, Math.round((data.now - engine.loading.since) / 1000))
+        return meter('loading', t('barLoading'), `${seconds} s`, 0, { indeterminate: true, tone: 'none', note: t('engineLoadingNote') })
+      }
+      return null
+    }
+
+    /** The rows of the status dialog: the model, what it is doing, and how full each resource is. */
+    function statusRows(t, data, busy, actions) {
+      const engine = data.engine
+      const loaded = engine.loaded
+      const system = data.system
+      const rows = []
+      if (loaded) {
+        rows.push(h('div', { key: 'model' },
+          h('div', { className: 'aistra-row' },
+            h('span', { className: 'aistra-dot', 'data-state': engine.activeRequests > 0 ? 'busy' : 'on' }),
+            h('p', { className: 'aistra-strong aistra-grow' }, loaded.modelName)),
+          h('p', { className: 'aistra-text' }, [t(`placement_${loaded.placement}`), t('engineContext', { context: loaded.contextSize.toLocaleString() })].join(' · '))))
       } else if (engine.loading) {
-        children.push(h('p', { className: 'aistra-text', key: 'text' }, t('engineLoading', { name: engine.loading.name })))
-        children.push(h(React.Fragment, { key: 'bar' }, bar(t('barLoading'), 0, true)))
-        children.push(h('p', { className: 'aistra-text', key: 'progress', 'aria-live': 'off' }, t('engineLoadingTime', { seconds: Math.max(0, Math.round((data.now - engine.loading.since) / 1000)) })))
-        children.push(h('div', { className: 'aistra-row', key: 'actions' }, button(t('cancel'), actions.unload, { disabled: busy })))
-      } else if (engine.loaded) {
-        const loaded = engine.loaded
-        const ram = data.system.engineBytes
-        const gpu = loaded.estimate?.gpuMiB
-        children.push(h('div', { className: 'aistra-row', key: 'head' },
-          h('span', { className: 'aistra-dot', 'data-state': engine.activeRequests > 0 ? 'busy' : 'on' }),
-          h('p', { className: 'aistra-strong aistra-grow' }, t('engineLoaded', { name: loaded.modelName })),
+        rows.push(h('p', { className: 'aistra-strong', key: 'model' }, engine.loading.name))
+      } else {
+        rows.push(h('p', { className: 'aistra-text', key: 'model' }, data.models.length > 0 ? `${t('engineIdle')} ${t('engineIdleHint')}` : t('engineIdle')))
+      }
+
+      const progress = loadProgress(t, data)
+      if (progress) rows.push(progress)
+      if (loaded && engine.reading) {
+        rows.push(meter('reading', t('barReading'), t('engineReadingProgress', { processed: engine.reading.processed.toLocaleString(), total: engine.reading.total.toLocaleString() }),
+          engine.reading.total > 0 ? engine.reading.processed / engine.reading.total : 0, { tone: 'none' }))
+      }
+
+      if (loaded) {
+        // While a prompt is read its size is the conversation's size; afterwards the engine's own count is.
+        const used = Math.min(loaded.contextSize, engine.reading?.total ?? loaded.contextTokens ?? 0)
+        const limit = loaded.promptLimit
+        rows.push(meter('context', t('meterContext'), t('meterContextValue', { used: used.toLocaleString(), total: loaded.contextSize.toLocaleString() }), used / loaded.contextSize, {
+          tone: limit !== undefined && used > limit ? 'warn' : 'none',
+          note: limit !== undefined ? t('meterContextNote', { limit: limit.toLocaleString() }) : undefined,
+        }))
+      }
+      const card = system.gpus.find(gpu => gpu.totalMiB !== undefined && gpu.usedMiB !== undefined)
+      if (card) {
+        const facts = [
+          card.utilizationPercent !== undefined ? t('graphicsLoad', { load: card.utilizationPercent }) : undefined,
+          card.temperatureC !== undefined ? t('graphicsTemperature', { temperature: card.temperatureC }) : undefined,
+        ].filter(Boolean).join(' · ')
+        // A loaded model fills the graphics memory on purpose; that is not a warning.
+        rows.push(meter('graphics', t('meterGraphics'), t('meterValue', { used: mibToGb(card.usedMiB), total: mibToGb(card.totalMiB) }), card.usedMiB / card.totalMiB, { tone: loaded ? 'none' : undefined, note: facts || undefined }))
+      }
+      const loadedModel = loaded ? data.models.find(model => model.id === loaded.modelId) : undefined
+      if (loaded?.estimate?.cacheMiB > 0 && loadedModel?.expertMiB > 0) {
+        const share = Math.min(1, loaded.estimate.cacheMiB / loadedModel.expertMiB)
+        rows.push(meter('experts', t('meterExperts'), t('meterExpertsValue', { percent: Math.round(share * 100), cache: mibToGb(loaded.estimate.cacheMiB) }), share, { tone: 'none', note: t('meterExpertsNote') }))
+      }
+      const usedBytes = system.memory.totalBytes - system.memory.freeBytes
+      rows.push(meter('memory', t('meterMemory'), t('meterValue', { used: gb(usedBytes), total: gb(system.memory.totalBytes) }), usedBytes / system.memory.totalBytes, {
+        note: loaded && system.engineBytes !== undefined ? t('meterMemoryNote', { ram: gb(system.engineBytes) }) : undefined,
+      }))
+
+      if (loaded && engine.lastStats?.tokensPerSecond !== undefined && engine.lastStats.modelId === loaded.modelId) {
+        const stats = engine.lastStats
+        const reused = stats.cachedTokens ?? 0
+        rows.push(h('p', { className: 'aistra-text', key: 'speed' }, t('engineSpeed', { speed: Number(stats.tokensPerSecond).toFixed(1), prompt: ((stats.promptTokens ?? 0) + reused).toLocaleString(), reused: reused.toLocaleString() })))
+      } else if (loaded?.restored) {
+        rows.push(h('p', { className: 'aistra-text', key: 'restored' }, t('engineRestored', { tokens: loaded.restored.tokens.toLocaleString(), seconds: loaded.restored.seconds.toFixed(1) })))
+      }
+      if (loaded?.needsReload) rows.push(h('p', { className: 'aistra-warn', key: 'reload' }, t('engineReload')))
+      if (engine.lastError && !engine.loading && !engine.download) rows.push(h('p', { className: 'aistra-error', key: 'error' }, t('engineError', { message: engine.lastError.message })))
+      if (engine.loading || engine.download) {
+        rows.push(h('div', { className: 'aistra-row', key: 'actions' }, button(t('cancel'), actions.unload, { disabled: busy })))
+      } else if (loaded) {
+        rows.push(h('div', { className: 'aistra-row', key: 'actions' },
           loaded.needsReload ? button(t('reload'), () => actions.load(loaded.modelId), { kind: 'primary', disabled: busy || engine.activeRequests > 0 }) : null,
           button(t('unload'), actions.unload, { disabled: busy })))
-        children.push(h('p', { className: 'aistra-text', key: 'placement' },
-          [t(`placement_${loaded.placement}`), t('engineContext', { context: loaded.contextSize.toLocaleString() })].join(' · ')))
-        if (engine.activeRequests === 0 && !loaded.needsReload) children.push(h('p', { className: 'aistra-text', key: 'ready' }, t('engineReady')))
-        if (ram !== undefined) {
-          children.push(h('p', { className: 'aistra-text', key: 'memory', 'aria-live': 'off' }, gpu !== undefined && gpu > 0
-            ? t('engineMemory', { gpu: mibToGb(gpu), ram: gb(ram) })
-            : t('engineMemoryRam', { ram: gb(ram) })))
-        }
-        const loadedModel = data.models.find(model => model.id === loaded.modelId)
-        if (loaded.estimate?.cacheMiB > 0 && loadedModel?.expertMiB > 0) {
-          children.push(h('p', { className: 'aistra-text', key: 'cache' }, t('engineCache', { cache: mibToGb(loaded.estimate.cacheMiB), percent: Math.round(100 * loaded.estimate.cacheMiB / loadedModel.expertMiB) })))
-        }
-        if (engine.reading) {
-          children.push(h('p', { className: 'aistra-text', key: 'reading' }, t('engineReading')))
-          children.push(h(React.Fragment, { key: 'reading-bar' }, bar(t('barReading'), engine.reading.total > 0 ? engine.reading.processed / engine.reading.total : 0)))
-          children.push(h('p', { className: 'aistra-text', key: 'reading-progress', 'aria-live': 'off' }, t('engineReadingProgress', { processed: engine.reading.processed.toLocaleString(), total: engine.reading.total.toLocaleString() })))
-        } else if (engine.activeRequests > 0) {
-          children.push(h('p', { className: 'aistra-text', key: 'answering' }, t('engineAnswering')))
-        }
-        if (engine.lastStats?.tokensPerSecond !== undefined && engine.lastStats.modelId === loaded.modelId) {
-          const stats = engine.lastStats
-          const reused = stats.cachedTokens ?? 0
-          children.push(h('p', { className: 'aistra-text', key: 'speed' }, t('engineSpeed', { speed: Number(stats.tokensPerSecond).toFixed(1), prompt: ((stats.promptTokens ?? 0) + reused).toLocaleString(), reused: reused.toLocaleString() })))
-        } else if (loaded.restored) {
-          children.push(h('p', { className: 'aistra-text', key: 'restored' }, t('engineRestored', { tokens: loaded.restored.tokens.toLocaleString(), seconds: loaded.restored.seconds.toFixed(1) })))
-        }
-        if (loaded.needsReload) children.push(h('p', { className: 'aistra-warn', key: 'reload' }, t('engineReload')))
-      } else {
-        children.push(h('p', { className: 'aistra-text', key: 'idle' }, t('engineIdle')))
       }
-      if (engine.lastError && !engine.loading && !engine.download) children.push(h('p', { className: 'aistra-error', key: 'error' }, t('engineError', { message: engine.lastError.message })))
-      return h('section', { className: 'aistra-section', 'aria-live': 'polite' },
-        h('h3', { className: 'aistra-section-title' }, t('engine')),
-        children)
+      return rows
+    }
+
+    /** The status entry below the message box: a pure function of the shared view and its open state. */
+    function statusEntry(t, view, open, parts) {
+      const data = view.data
+      const engine = data?.engine
+      // Nothing to report on a computer without local models.
+      if (!data || !(data.models.length > 0 || engine.loaded || engine.loading || engine.download)) return null
+      const summary = engineSummary(t, data)
+      const title = t('statusTitle')
+      const panel = open
+        ? h('div', { ref: parts.panelRef, className: 'aistra-status', role: 'dialog', 'aria-label': title, style: { positionAnchor: parts.anchorName } },
+            h('div', { className: 'aistra-status-title' },
+              h('span', { className: 'aistra-status-title-label' }, chipIcon(), title),
+              h('span', { 'aria-live': 'off' }, summary.text)),
+            h('div', { className: 'aistra-status-rule', 'aria-hidden': true }),
+            view.error ? h('p', { className: 'aistra-error', role: 'alert' }, view.error) : null,
+            statusRows(t, data, view.busy, parts.actions))
+        : null
+      return h('span', { ref: parts.rootRef, className: 'aistra-pill-anchor', style: { anchorName: parts.anchorName }, 'data-composer-stat': 'aistra' },
+        h('style', null, CSS),
+        h('button', { type: 'button', className: 'aistra-pill', 'aria-haspopup': 'dialog', 'aria-expanded': open, 'aria-label': `${title}: ${summary.text}`, onClick: parts.toggle },
+          chipIcon(),
+          h('span', { className: 'aistra-pill-label' }, t('pill'), h('span', { className: 'aistra-pill-sep', 'aria-hidden': true }, '·'), summary.text),
+          summary.progress ? bar(summary.text, summary.fraction ?? 0, summary.fraction === undefined, 'none') : null),
+        panel === null ? null : parts.Portal ? h(parts.Portal, null, panel) : panel)
     }
 
     function contextSizes(model) {
@@ -329,6 +453,7 @@ select.aistra-input { appearance: none; padding-right: 32px; background-image: u
       const estimate = model.plan.estimate
       const tooBig = estimate.systemMiB * 1024 * 1024 > data.system.memory.totalBytes
       const save = settings => actions.configure(model.id, settings)
+      const failed = !engine.loading && !engine.download && engine.lastError?.modelId === model.id
       return h('li', { className: 'aistra-model', key: model.id },
         h('div', { className: 'aistra-row' },
           h('span', { className: 'aistra-dot', 'data-state': isLoaded ? 'on' : isLoading ? 'busy' : undefined }),
@@ -355,6 +480,9 @@ select.aistra-input { appearance: none; padding-right: 32px; background-image: u
           : null,
         tooBig ? h('p', { className: 'aistra-warn' }, t('estimateTooBig', { total: gb(data.system.memory.totalBytes) })) : null,
         model.plan.notes.map((note, index) => h('p', { className: 'aistra-text', key: index }, note)),
+        isLoading ? loadProgress(t, data) : null,
+        isLoaded && engine.loaded.needsReload ? h('p', { className: 'aistra-warn' }, t('engineReload')) : null,
+        failed ? h('p', { className: 'aistra-error', role: 'alert' }, t('engineError', { message: engine.lastError.message })) : null,
         h('div', { className: 'aistra-row' },
           isLoading
             ? button(t('cancel'), actions.unload, { disabled: busy })
@@ -368,8 +496,12 @@ select.aistra-input { appearance: none; padding-right: 32px; background-image: u
     }
 
     function modelsSection(t, data, busy, actions) {
+      const engine = data.engine
+      // A failure of a model that is no longer listed still has to be shown somewhere.
+      const orphanError = engine.lastError && !engine.loading && !engine.download && !data.models.some(model => model.id === engine.lastError.modelId)
       return h('section', { className: 'aistra-section' },
         h('h3', { className: 'aistra-section-title' }, t('models')),
+        orphanError ? h('p', { className: 'aistra-error', role: 'alert' }, t('engineError', { message: engine.lastError.message })) : null,
         data.models.length === 0
           ? h('p', { className: 'aistra-text' }, t('modelsEmpty', { folder: data.folders[0] ?? '' }))
           : h('ul', { style: { listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 12 } },
@@ -447,7 +579,6 @@ select.aistra-input { appearance: none; padding-right: 32px; background-image: u
           ? (view.offline ? null : h('p', { className: 'aistra-text' }, t('connecting')))
           : [
               h(React.Fragment, { key: 'computer' }, computerSection(t, data.system)),
-              h(React.Fragment, { key: 'engine' }, engineSection(t, data, busy, actions)),
               h(React.Fragment, { key: 'models' }, modelsSection(t, data, busy, actions)),
               h(React.Fragment, { key: 'folders' }, foldersSection(t, data, view, busy, actions)),
               h(React.Fragment, { key: 'advanced' }, advancedSection(t, data, busy, actions)),
@@ -461,6 +592,29 @@ select.aistra-input { appearance: none; padding-right: 32px; background-image: u
       // Bumped around every action, so a state read that started earlier cannot overwrite its result.
       let epoch = 0
       let chain = Promise.resolve()
+      // One refresh loop serves every mounted view; each view says how closely it follows the engine.
+      const demands = new Set()
+      let timer
+      let ticking = false
+      let lastFull = 0
+      const wantsLive = () => [...demands].some(demand => demand() === 'live')
+      const engineActive = () => {
+        const engine = value.data?.engine
+        return Boolean(engine && (engine.loading || engine.download || engine.activeRequests > 0))
+      }
+      const tick = async () => {
+        timer = undefined
+        if (demands.size === 0) return
+        ticking = true
+        try {
+          if (!document.hidden) {
+            // Hardware readings cost a probe on the Host; an idle engine is only asked what it is doing.
+            const full = value.data === undefined || wantsLive() || engineActive() || Date.now() - lastFull > 30000
+            await (full ? controller.refresh() : controller.refreshEngine())
+          }
+        } finally { ticking = false }
+        if (demands.size > 0) timer = setTimeout(tick, engineActive() ? 1000 : wantsLive() ? 2500 : 3000)
+      }
       const request = async (path, body) => {
         const response = await fetch(API + path, body === undefined
           ? { headers: { accept: 'application/json' } }
@@ -484,15 +638,40 @@ select.aistra-input { appearance: none; padding-right: 32px; background-image: u
           return undefined
         }
       }
-      return {
+      const controller = {
         get: () => value,
         set,
         subscribe: (listener) => { listeners.add(listener); return () => { listeners.delete(listener) } },
+        /**
+         * Keep the state fresh while a view is mounted. `demand` returns 'live' while the view shows
+         * hardware readings, anything else while it only shows what the engine is doing.
+         * @returns {() => void} stop watching
+         */
+        watch(demand) {
+          demands.add(demand)
+          if (!ticking) { clearTimeout(timer); timer = setTimeout(tick, 0) }
+          return () => {
+            demands.delete(demand)
+            if (demands.size === 0) { clearTimeout(timer); timer = undefined }
+          }
+        },
         async refresh() {
           const at = epoch
           try {
             const payload = await request('state')
-            if (at === epoch) set({ data: payload.state, offline: undefined })
+            if (at === epoch) { lastFull = Date.now(); set({ data: payload.state, offline: undefined }) }
+          } catch (error) {
+            if (at === epoch) set({ offline: String(error?.message ?? error) })
+          }
+        },
+        /** Read only what the engine is doing, and publish it when it changed. */
+        async refreshEngine() {
+          const at = epoch
+          try {
+            const payload = await request('engine')
+            if (at !== epoch || value.data === undefined) return
+            if (value.offline === undefined && JSON.stringify(payload.engine) === JSON.stringify(value.data.engine)) return
+            set({ data: { ...value.data, engine: payload.engine, now: payload.now }, offline: undefined })
           } catch (error) {
             if (at === epoch) set({ offline: String(error?.message ?? error) })
           }
@@ -504,6 +683,7 @@ select.aistra-input { appearance: none; padding-right: 32px; background-image: u
           return result
         },
       }
+      return controller
     }
 
     const plugin = {
@@ -565,31 +745,59 @@ select.aistra-input { appearance: none; padding-right: 32px; background-image: u
             wasOpen.current = view.open
             root.current?.querySelector(view.open ? '.aistra-card' : '.aistra-open')?.focus()
           }, [view.open])
-          React.useEffect(() => {
-            let stopped = false
-            let timer
-            const tick = async () => {
-              if (!document.hidden) await controller.refresh()
-              if (stopped) return
-              const { open, data } = controller.get()
-              const engine = data?.engine
-              const active = Boolean(engine && (engine.loading || engine.download || engine.activeRequests > 0))
-              // Closed, a slow read keeps the button's status true; open, the panel follows the engine.
-              timer = setTimeout(tick, active ? 1000 : open ? 2500 : 10000)
-            }
-            void tick()
-            return () => { stopped = true; clearTimeout(timer) }
-          }, [view.open])
+          // Closed, the button only names what the engine is doing; open, the panel follows the hardware.
+          React.useEffect(() => controller.watch(() => (controller.get().open ? 'live' : 'idle')), [])
+          React.useEffect(() => { if (view.open) void controller.refresh() }, [view.open])
           return h('div', { className: 'aistra-root', ref: root }, h('style', null, CSS), panel(t, view, actions))
         }
 
         ctx.slots.inject('settings.models.footer', () => ctx.slots.register({
           name: 'settings.models.footer', id: 'aistra-run-local-model', order: 10,
         }, RunLocalModel))
+
+        /** Session entry beside the turn and token readings: what the local model is doing, and a dialog with its meters. */
+        function ModelStatus(props) {
+          const view = React.useSyncExternalStore(controller.subscribe, controller.get)
+          React.useSyncExternalStore(listener => ctx.locale.subscribe(listener), () => ctx.locale.getSnapshot().revision)
+          const [open, setOpen] = React.useState(false)
+          const isOpen = React.useRef(open)
+          isOpen.current = open
+          const rootRef = React.useRef(null)
+          const panelRef = React.useRef(null)
+          const anchorName = `--aistra-status-${React.useId().replace(/[^\w-]/g, '')}`
+          // The dialog leaves the composer, which would otherwise contain a fixed panel.
+          const Portal = typeof props?.useDocumentPortal === 'function' ? props.useDocumentPortal() : undefined
+          React.useEffect(() => controller.watch(() => (isOpen.current ? 'live' : 'idle')), [])
+          React.useEffect(() => {
+            if (!open) return undefined
+            void controller.refresh()
+            const inside = target => target instanceof Node && (rootRef.current?.contains(target) === true || panelRef.current?.contains(target) === true)
+            const onKeyDown = (event) => {
+              if (event.key !== 'Escape') return
+              setOpen(false)
+              rootRef.current?.querySelector('button')?.focus()
+            }
+            // Capture, so a click on another entry closes this dialog before that entry opens its own.
+            const onOutside = (event) => { if (!inside(event.target)) setOpen(false) }
+            document.addEventListener('keydown', onKeyDown)
+            document.addEventListener('pointerdown', onOutside, true)
+            document.addEventListener('click', onOutside, true)
+            return () => {
+              document.removeEventListener('keydown', onKeyDown)
+              document.removeEventListener('pointerdown', onOutside, true)
+              document.removeEventListener('click', onOutside, true)
+            }
+          }, [open])
+          return statusEntry(t, view, open, { rootRef, panelRef, anchorName, Portal, actions, toggle: () => setOpen(!open) })
+        }
+
+        ctx.slots.inject('conversation.composer.dock', () => ctx.slots.register({
+          name: 'conversation.composer.dock', id: 'aistra-model-status', order: 5,
+        }, ModelStatus))
       },
     }
     // Exposed for the package's own render check; DSH ignores it.
-    if (globalThis.__AISTRA_TEST__) Object.assign(globalThis.__AISTRA_TEST__, { panel, EN, createController })
+    if (globalThis.__AISTRA_TEST__) Object.assign(globalThis.__AISTRA_TEST__, { panel, statusEntry, engineSummary, EN, createController })
     return plugin
   },
 })

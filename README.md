@@ -7,10 +7,22 @@ Aistra runs GGUF models on your own machine and offers them to DeepSeek Harness 
 1. Open **Settings** > **Models** and choose **Run local model**, under **Add model provider**.
 2. The panel lists the `.gguf` files in `~/Models` (any depth up to four folders). Split models (`-00001-of-0000N.gguf`) count as one model. Add other folders under **Model folders**, with **Browse…** or by pasting a folder or file path.
 3. For each model, choose its **Context window**, **Reasoning** level and **Draft model** setting. The reasoning levels offered are the ones the model's own chat template accepts. The line below shows where the model will run and how much graphics and system memory it needs.
-4. Choose **Load**. The panel shows progress, then the memory the model uses and the speed of its last answer. **Unload** frees the memory.
+4. Choose **Load**. The model's card shows the progress. **Unload** frees the memory.
 5. Open the model picker in a chat and choose the model under **Aistra (local)**. Sending a message to a model that is not loaded loads it first.
 
 The panel also shows this computer: processor, memory size, type and speed, graphics card, and how much of each is in use.
+
+## Model status in a session
+
+Below the message box, beside DSH's own turn and token readings, the **Aistra** entry names what the local model is doing: not loaded, loading, reading the prompt (with a progress bar), answering, or ready. Choose it to open **Aistra model status**, which shows as bars:
+
+- how far the prompt has been read,
+- how full the context window is, and the size at which the conversation is condensed,
+- graphics memory in use, with the card's load and temperature,
+- the share of the experts held on the graphics card,
+- system memory in use, and the model's part of it.
+
+It also shows the speed of the last answer, and offers **Unload** and, after a settings change, **Reload**. The entry is hidden on a computer with no local models.
 
 The same operations are available as a command and as the `local_model` agent tool:
 
@@ -34,6 +46,7 @@ The same operations are available as a command and as the `local_model` agent to
 - **Prompt reading.** DSH's instructions and tool list are long (about 42,000 tokens with the default preset), and the model must read them before its first answer. The engine reads in the largest steps the graphics memory allows (4,096 tokens on an 8 GB card) from page-locked system memory. The panel shows the progress.
 - **Prompt cache on disk.** What the model has read is written to `~/.dsh/aistra/cache` 30 seconds after the first answer, again when the conversation has doubled, and before an unload. After a reload, an idle unload or a DSH restart the model continues from it instead of reading again. A new conversation with the same preset reuses the shared beginning. The file takes about 60 MB for every 1,000 tokens and is skipped when the disk has less than that plus 3 GB free. Turn it off under **Advanced**.
 - **Side requests.** DSH asks the model for a session title while the first prompt is still being read. That request runs in a second slot, so it does not wait and does not push the conversation out of memory.
+- **Room for the answer.** An answer has no length cap of its own; it can use whatever the context window has left. Aistra keeps a part of the window free for it: one sixth, at most 16,384 tokens (10,922 at a 65,536-token window). A conversation that has grown past that point is reported to DSH as too long before the model starts writing, and so is an answer that fills the window while it is written. DSH then condenses the conversation with the same model and sends the request again, so the answer is not cut off. This uses DSH's compaction plugin, which the standard presets include; without it the request fails with a message that says what to do.
 
 ## How the speed is reached
 
@@ -59,7 +72,7 @@ The panel saves context window, reasoning and draft model for each model, and id
 |---|---|---|
 | `modelDirs` | `['~/Models']` | Folders searched for `.gguf` files; the first one is created if missing |
 | `contextSize` | `65536` | Context window offered to DSH, capped by the model's own limit |
-| `maxOutputTokens` | `8192` | Cap on one answer when a request sets none |
+| `maxOutputTokens` | `0` | Cap on one answer, thinking included, when a request sets none; `0` means no cap, so an answer can use what the context window has left |
 | `reasoning` | `off` | Reasoning level a model starts with, when the model supports that level |
 | `speculative` | `auto` | `auto`, `off`, `drafter` (force the paired drafter) or `mtp` (the model's built-in head) |
 | `draftLength` | `0` | Tokens drafted per step; `0` chooses by drafter and placement |

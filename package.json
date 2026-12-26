@@ -1,6 +1,6 @@
 {
   "name": "dsh-aistra",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Aistra: run local GGUF models inside DeepSeek Harness with a built-in, auto-tuned llama.cpp engine.",
   "private": true,
   "type": "module",
