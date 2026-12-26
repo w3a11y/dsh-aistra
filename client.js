@@ -8,6 +8,8 @@ window.__ModuleLoader__.load({
     const h = React.createElement
     const NS = 'aistra'
     const API = 'aistra/api/'
+    // The provider id of Aistra's models, as the Host half registers it.
+    const PROVIDER = 'aistra'
 
     const EN = {
       open: 'Run local model',
@@ -389,12 +391,27 @@ select.aistra-input { appearance: none; padding-right: 32px; background-image: u
       return rows
     }
 
+    /**
+     * Whether a session runs on a local model: the model chosen for its next message, or the one
+     * that answered its latest one. Undefined when DSH offers neither fact.
+     * @param {string | undefined} chosenProvider provider of the model shown in the model picker
+     * @param {{lastUsed?: {provider?: string} | null, next?: {provider?: string} | null} | undefined} selection
+     */
+    function sessionUsesLocal(chosenProvider, selection) {
+      if (chosenProvider === PROVIDER || selection?.next?.provider === PROVIDER || selection?.lastUsed?.provider === PROVIDER) return true
+      // Without the model picker's state, a session that has not sent a request yet runs on a
+      // default model this page cannot name.
+      return chosenProvider === undefined && !selection?.next && !selection?.lastUsed ? undefined : false
+    }
+
     /** The status entry below the message box: a pure function of the shared view and its open state. */
     function statusEntry(t, view, open, parts) {
       const data = view.data
       const engine = data?.engine
-      // Nothing to report on a computer without local models.
-      if (!data || !(data.models.length > 0 || engine.loaded || engine.loading || engine.download)) return null
+      if (!data) return null
+      // Shown in the sessions that run on a local model. Where DSH does not say which model a
+      // session uses, it is shown while the engine holds or loads a model.
+      if (!(parts.uses ?? Boolean(engine.loaded || engine.loading || engine.download))) return null
       const summary = engineSummary(t, data)
       const title = t('statusTitle')
       const panel = open
@@ -709,6 +726,21 @@ select.aistra-input { appearance: none; padding-right: 32px; background-image: u
           })
         } catch { pickDirectory = undefined }
 
+        // DSH's own record of each session's model, when this composition has one; it arrives and
+        // leaves with its plugin, so views subscribe to it.
+        const directories = { value: undefined, listeners: new Set() }
+        const setDirectories = (value) => { directories.value = value; for (const listener of [...directories.listeners]) listener() }
+        try {
+          ctx.inject(['modelDirectories'], (inner) => {
+            inner.effect(() => {
+              setDirectories(inner.modelDirectories)
+              return () => setDirectories(undefined)
+            }, 'aistra: session models')
+          })
+        } catch { directories.value = undefined }
+        const subscribeDirectories = (listener) => { directories.listeners.add(listener); return () => { directories.listeners.delete(listener) } }
+        const noSubscription = () => () => {}
+
         const actions = {
           open: () => controller.set({ open: true, error: undefined }),
           close: () => controller.set({ open: false, error: undefined }),
@@ -767,7 +799,25 @@ select.aistra-input { appearance: none; padding-right: 32px; background-image: u
           const anchorName = `--aistra-status-${React.useId().replace(/[^\w-]/g, '')}`
           // The dialog leaves the composer, which would otherwise contain a fixed panel.
           const Portal = typeof props?.useDocumentPortal === 'function' ? props.useDocumentPortal() : undefined
-          React.useEffect(() => controller.watch(() => (isOpen.current ? 'live' : 'idle')), [])
+          // Which model this session runs on: the model picker's own state covers the default model
+          // of a new session, the session's history covers the model that answered last.
+          const resolver = React.useSyncExternalStore(subscribeDirectories, () => directories.value)
+          const sessionId = props?.sessionId
+          const modelStore = React.useMemo(() => {
+            try {
+              const store = resolver !== undefined && sessionId !== undefined ? resolver.directoryFor(sessionId)?.store : undefined
+              return typeof store?.subscribe === 'function' && typeof store.getSnapshot === 'function' ? store : undefined
+            } catch { return undefined }
+          }, [resolver, sessionId])
+          const subscribeModel = React.useMemo(() => (modelStore ? listener => modelStore.subscribe(listener) : noSubscription), [modelStore])
+          const chosenProvider = React.useSyncExternalStore(subscribeModel, () => (modelStore ? modelStore.getSnapshot().current?.provider ?? '' : undefined))
+          const selection = typeof props?.useProjection === 'function' ? props.useProjection('modelSelection') ?? undefined : undefined
+          const uses = sessionUsesLocal(chosenProvider, selection)
+          // A session on another model neither shows the entry nor asks the Host for anything.
+          React.useEffect(() => {
+            if (uses === false) { setOpen(false); return undefined }
+            return controller.watch(() => (isOpen.current ? 'live' : 'idle'))
+          }, [uses])
           React.useEffect(() => {
             if (!open) return undefined
             void controller.refresh()
@@ -788,7 +838,7 @@ select.aistra-input { appearance: none; padding-right: 32px; background-image: u
               document.removeEventListener('click', onOutside, true)
             }
           }, [open])
-          return statusEntry(t, view, open, { rootRef, panelRef, anchorName, Portal, actions, toggle: () => setOpen(!open) })
+          return statusEntry(t, view, open, { rootRef, panelRef, anchorName, Portal, actions, uses, toggle: () => setOpen(!open) })
         }
 
         ctx.slots.inject('conversation.composer.dock', () => ctx.slots.register({
@@ -797,7 +847,7 @@ select.aistra-input { appearance: none; padding-right: 32px; background-image: u
       },
     }
     // Exposed for the package's own render check; DSH ignores it.
-    if (globalThis.__AISTRA_TEST__) Object.assign(globalThis.__AISTRA_TEST__, { panel, statusEntry, engineSummary, EN, createController })
+    if (globalThis.__AISTRA_TEST__) Object.assign(globalThis.__AISTRA_TEST__, { panel, statusEntry, engineSummary, sessionUsesLocal, EN, createController })
     return plugin
   },
 })

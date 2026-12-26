@@ -14,7 +14,7 @@ The panel also shows this computer: processor, memory size, type and speed, grap
 
 ## Model status in a session
 
-Below the message box, beside DSH's own turn and token readings, the **Aistra** entry names what the local model is doing: not loaded, loading, reading the prompt (with a progress bar), answering, or ready. Choose it to open **Aistra model status**, which shows as bars:
+In a session that runs on a local model, the **Aistra** entry below the message box, beside DSH's own turn and token readings, names what the model is doing: not loaded, loading, reading the prompt (with a progress bar), answering, or ready. Choose it to open **Aistra model status**, which shows as bars:
 
 - how far the prompt has been read,
 - how full the context window is, and the size at which the conversation is condensed,
@@ -22,7 +22,9 @@ Below the message box, beside DSH's own turn and token readings, the **Aistra** 
 - the share of the experts held on the graphics card,
 - system memory in use, and the model's part of it.
 
-It also shows the speed of the last answer, and offers **Unload** and, after a settings change, **Reload**. The entry is hidden on a computer with no local models.
+It also shows the speed of the last answer, and offers **Unload** and, after a settings change, **Reload**.
+
+The entry belongs to the session: it shows when a local model is chosen in the session's model picker (which includes the default model of a new session) or answered its latest message, and it is absent from sessions that run on another provider. Switching the model in the picker shows or hides it at once.
 
 The same operations are available as a command and as the `local_model` agent tool:
 
