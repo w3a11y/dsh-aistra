@@ -1,20 +1,48 @@
-# Aistra local models
+# Aistra: local models for DeepSeek Harness
 
-Aistra runs GGUF models on your own machine and offers them to DeepSeek Harness as ordinary models. It needs no other app: it manages its own copy of the llama.cpp engine.
+Aistra runs GGUF model files on your own computer and offers them to [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (DSH) as ordinary models. It needs no other app such as Ollama or LM Studio: it downloads and manages its own copy of the [llama.cpp](https://github.com/ggml-org/llama.cpp) engine and chooses the engine settings for your hardware.
+
+- **One panel for everything.** Find model files, set the context window and reasoning level, load and unload.
+- **Tuned for models larger than the graphics memory.** For mixture-of-experts models such as Qwen4-35B-A3B, Aistra keeps the dense layers on the GPU and turns all remaining graphics memory into a cache for the most used experts.
+- **Model status in the session.** An entry below the message box shows loading, prompt reading and memory use as bars.
+- **Answers are not cut off.** When a conversation outgrows the context window, DSH condenses it and tries again.
+- **Tools work.** DSH's tool calling, reasoning levels, cancellation and prompt caching are supported.
+
+Aistra is a community plugin. It is not affiliated with DeepSeek.
+
+## Requirements
+
+| | |
+|---|---|
+| DeepSeek Harness | 0.3.0-rc.5 or newer in the 0.3 series (`engines.dsh` is `^0.3.0-rc.5`) |
+| Operating system | Windows x64 for the automatic engine download |
+| Graphics card | NVIDIA with a current driver (the engine uses CUDA 13), or none: models then run on the processor |
+| System memory | About the size of the model file, plus what your other programs need |
+| Disk | About 630 MB for the engine with NVIDIA support, 27 MB for the CPU-only engine, plus your model files and the prompt cache |
+
+Aistra was developed and measured on one Windows laptop with an NVIDIA GPU. On Linux and macOS the engine is not downloaded for you: install llama.cpp yourself and point `runtimeDir` at it. That path is untested.
+
+## Install
+
+```sh
+dsh plugin --profile web add github:w3a11y/dsh-aistra
+```
+
+Use the name of your own profile in place of `web`; DSH Desktop uses `desktop`. In DSH Desktop you can also ask the agent to install the package. The package is plain JavaScript with no dependencies and no install scripts, so nothing is built or run at install time.
 
 ## Use it
 
 1. Open **Settings** > **Models** and choose **Run local model**, under **Add model provider**.
-2. The panel lists the `.gguf` files in `~/Models` (any depth up to four folders). Split models (`-00001-of-0000N.gguf`) count as one model. Add other folders under **Model folders**, with **Browse…** or by pasting a folder or file path.
+2. The panel lists the `.gguf` files in `~/Models`, up to four folders deep. Split models (`-00001-of-0000N.gguf`) count as one model. Add other folders under **Model folders**, with **Browse…** or by pasting a folder or file path.
 3. For each model, choose its **Context window**, **Reasoning** level and **Draft model** setting. The reasoning levels offered are the ones the model's own chat template accepts. The line below shows where the model will run and how much graphics and system memory it needs.
 4. Choose **Load**. The model's card shows the progress. **Unload** frees the memory.
 5. Open the model picker in a chat and choose the model under **Aistra (local)**. Sending a message to a model that is not loaded loads it first.
 
-The panel also shows this computer: processor, memory size, type and speed, graphics card, and how much of each is in use.
+The first load downloads the engine. A large model takes from seconds to several minutes to load. Its first answer starts after it has read DSH's instructions and tool list, which are about 42,000 tokens with the default preset and can take a minute or more.
 
-## Model status in a session
+### Model status in a session
 
-In a session that runs on a local model, the **Aistra** entry below the message box, beside DSH's own turn and token readings, names what the model is doing: not loaded, loading, reading the prompt (with a progress bar), answering, or ready. Choose it to open **Aistra model status**, which shows as bars:
+In a session that runs on a local model, the **Aistra** entry below the message box names what the model is doing: not loaded, loading, reading the prompt (with a progress bar), answering, or ready. Choose it to open **Aistra model status**, which shows as bars:
 
 - how far the prompt has been read,
 - how full the context window is, and the size at which the conversation is condensed,
@@ -24,7 +52,9 @@ In a session that runs on a local model, the **Aistra** entry below the message 
 
 It also shows the speed of the last answer, and offers **Unload** and, after a settings change, **Reload**.
 
-The entry belongs to the session: it shows when a local model is chosen in the session's model picker (which includes the default model of a new session) or answered its latest message, and it is absent from sessions that run on another provider. Switching the model in the picker shows or hides it at once.
+The entry belongs to the session. It shows when a local model is chosen in the session's model picker, which includes the default model of a new session, or when a local model answered the latest message. Sessions that run on another provider do not show it.
+
+### Command and agent tool
 
 The same operations are available as a command and as the `local_model` agent tool:
 
@@ -38,79 +68,117 @@ The same operations are available as a command and as the `local_model` agent to
 
 ## What Aistra decides for you
 
-- **Engine.** On first use Aistra downloads the pinned official llama.cpp build `b13712` from GitHub (about 630 MB for NVIDIA, 27 MB for CPU only) into `~/.dsh/aistra/runtime` and checks its SHA-256. When a new Aistra version pins a newer build, it downloads that one and removes the old; if the download fails, the installed engine keeps working.
+- **Engine.** On first use Aistra downloads the official llama.cpp build `b13712` from GitHub into `~/.dsh/aistra/runtime` and checks its SHA-256. When a new Aistra version pins a newer build, it downloads that one and removes the old; if the download fails, the installed engine keeps working.
 - **Placement.** Aistra reads the model file to learn how much of it is dense weights and how much is mixture-of-experts weights, then asks the engine how much GPU memory is free.
   - Everything fits: the whole model runs on the GPU.
-  - Only the dense part fits: dense layers run on the GPU, experts stay in system memory, and all remaining GPU memory becomes an expert cache (see [How the speed is reached](#how-the-speed-is-reached)).
-  - Not even the dense part fits: llama.cpp splits layers itself.
-- **Draft model (speculative decoding).** A draft model file (DFlash, DFlash2) placed anywhere under the model folders is paired with its model by name. In `auto` mode Aistra uses it only when the whole model runs on the GPU. When experts run from system memory, drafting measured slower, both with a draft model file and with the model's built-in draft head, so it stays off unless you choose it for that model.
+  - Only the dense part fits: dense layers run on the GPU, experts stay in system memory, and all remaining GPU memory becomes an expert cache.
+  - Not even the dense part fits: llama.cpp splits the layers itself, which is slower.
+- **Draft model (speculative decoding).** A draft model file (DFlash, DFlash2) placed anywhere under the model folders is paired with its model by name. In `auto` mode Aistra uses it only when the whole model runs on the GPU. With experts in system memory, drafting measured slower in every configuration tried, so it stays off unless you choose it for that model.
+- **Prompt cache on disk.** What the model has read is written to `~/.dsh/aistra/cache`. After a reload, an idle unload or a DSH restart the model continues from it instead of reading again. The file takes about 60 MB for every 1,000 tokens and is skipped when the disk has less than that plus 3 GB free. Turn it off under **Advanced**.
+- **Room for the answer.** An answer has no length cap of its own. Aistra keeps one sixth of the context window free for it, at most 16,384 tokens. A conversation that has grown past that point, or an answer that fills the window while it is written, is reported to DSH as too long. DSH then condenses the conversation with the same model and sends the request again. This uses DSH's compaction plugin, which the standard presets include; without it the request fails with a message that says what to do.
 - **Idle unload.** The engine stops after 20 idle minutes.
-- **Prompt reading.** DSH's instructions and tool list are long (about 42,000 tokens with the default preset), and the model must read them before its first answer. The engine reads in the largest steps the graphics memory allows (4,096 tokens on an 8 GB card) from page-locked system memory. The panel shows the progress.
-- **Prompt cache on disk.** What the model has read is written to `~/.dsh/aistra/cache` 30 seconds after the first answer, again when the conversation has doubled, and before an unload. After a reload, an idle unload or a DSH restart the model continues from it instead of reading again. A new conversation with the same preset reuses the shared beginning. The file takes about 60 MB for every 1,000 tokens and is skipped when the disk has less than that plus 3 GB free. Turn it off under **Advanced**.
-- **Side requests.** DSH asks the model for a session title while the first prompt is still being read. That request runs in a second slot, so it does not wait and does not push the conversation out of memory.
-- **Room for the answer.** An answer has no length cap of its own; it can use whatever the context window has left. Aistra keeps a part of the window free for it: one sixth, at most 16,384 tokens (10,922 at a 65,536-token window). A conversation that has grown past that point is reported to DSH as too long before the model starts writing, and so is an answer that fills the window while it is written. DSH then condenses the conversation with the same model and sends the request again, so the answer is not cut off. This uses DSH's compaction plugin, which the standard presets include; without it the request fails with a message that says what to do.
+- **Side requests.** DSH asks the model for a session title while the first prompt is still being read. That request runs in a second slot, so it neither waits nor pushes the conversation out of memory.
 
-## How the speed is reached
+## Performance
 
 A mixture-of-experts model uses only a few of its experts for each token. When the model is larger than the graphics memory, the speed depends on how many of the experts a token needs are already on the GPU. Aistra therefore gives the expert cache every megabyte it can:
 
-- **The engine sizes the cache itself** (`--moe-cache-fit`): it measures free graphics memory after the model and the context are placed and takes the rest, less `vramMarginMiB`. The memory used for reading prompts holds cached experts while the model writes.
-- **Compact context memory.** With `kvCache` at `auto`, the context is kept in 8-bit form whenever experts are in system memory. That halves its graphics memory, and the cache gets the difference.
-- **Page-locked system memory.** The engine loads the experts into memory the GPU can read directly, so a missing expert is uploaded without a second copy. This needs the experts' size in free system memory; the engine falls back to mapped files when it is not there.
-- **Every miss is uploaded.** An expert that is not in the cache is copied to the GPU, which then keeps it. The engine can instead let the CPU compute part of the misses (`expertCpuSharePercent`). On the test laptop that was faster only with a small cache while the laptop was cool, and slower or equal in every other case, so it is off by default.
+- The engine sizes the cache itself: it measures free graphics memory after the model and the context are placed and takes the rest, less `vramMarginMiB`.
+- With `kvCache` at `auto`, the context is kept in 8-bit form whenever experts are in system memory. That halves its graphics memory, and the cache gets the difference.
+- The experts are loaded into page-locked system memory, so a missing expert is uploaded to the GPU without a second copy.
 
 **The context window is the setting that matters most.** Context memory and the expert cache share the graphics memory, so a smaller window leaves a larger cache. The model card shows what share of the experts fits at the chosen window.
 
-Two things outside Aistra limit the speed on a laptop:
+### Measured
 
-- **Heat.** A laptop GPU slows itself down at its temperature limit. On the test laptop it reached the limit within 20 seconds of writing, and sustained speed was 5 to 20% below the cool figures at a 131,072-token window. Better cooling should raise it; that was not measured.
-- **Other programs' graphics memory.** When the desktop is drawn by the same GPU, Windows and open apps hold several hundred MB that the cache cannot use.
+One laptop: RTX 2070 with 8 GB, Core i7-10875H, 64 GB DDR4-2933, PCIe 3. Model: Qwen4-35B-A3B at IQ4_XS (33 GB). Tokens per second while writing 400 to 1,200 tokens with thinking off, automatic settings.
+
+| Context window | Expert cache | Tokens per second |
+|---|---|---|
+| 32,768 | 3.7 GB | 35 |
+| 65,536 | 3.2 GB | 30 to 34 |
+| 131,072 | 2.1 GB | 25 cool, 20 to 24 hot |
+
+- **Reading.** A 56,000-token prompt at a 131,072-token window took 79 seconds (713 tokens per second).
+- **Long conversations.** With 56,000 tokens of context held and the laptop hot, writing ran at 16 to 19 tokens per second.
+- **Drafting.** At a 65,536-token window, DFlash2 drafting gave 13 to 28 tokens per second depending on draft length, against 30 without it.
+- **Heat.** The laptop's GPU reaches its temperature limit within 20 seconds of writing and slows itself down. "Hot" above is back-to-back runs at that limit.
+
+Other hardware was not measured. Graphics memory held by other programs, including the desktop itself when the same GPU draws it, is not available to the cache.
 
 ## Settings
 
-The panel saves context window, reasoning and draft model for each model, and idle unload and graphics card use for all models. `/aistra set <name> <value>` changes any setting below for all models. Saved values live in `~/.dsh/aistra/settings.json` and take priority over the plugin's row config, where `modelDirs` and `extraArgs` are set. Changing a setting never unloads a model: the panel offers **Reload** when the loaded model was started with older settings.
+The panel saves context window, reasoning and draft model for each model, and idle unload, graphics card use, the prompt cache and context memory for all models. `/aistra set <name> <value>` changes any setting below for all models. Saved values live in `~/.dsh/aistra/settings.json` and take priority over the plugin's row config, where `modelDirs` and `extraArgs` are set. Changing a setting never unloads a model: **Reload** is offered when the loaded model was started with older settings.
 
 | Setting | Default | Meaning |
 |---|---|---|
 | `modelDirs` | `['~/Models']` | Folders searched for `.gguf` files; the first one is created if missing |
 | `contextSize` | `65536` | Context window offered to DSH, capped by the model's own limit |
-| `maxOutputTokens` | `0` | Cap on one answer, thinking included, when a request sets none; `0` means no cap, so an answer can use what the context window has left |
+| `maxOutputTokens` | `0` | Cap on one answer, thinking included, when a request sets none; `0` means no cap |
 | `reasoning` | `off` | Reasoning level a model starts with, when the model supports that level |
-| `speculative` | `auto` | `auto`, `off`, `drafter` (force the paired drafter) or `mtp` (the model's built-in head) |
+| `speculative` | `auto` | `auto`, `off`, `drafter` (force the paired draft model) or `mtp` (the model's built-in draft head) |
 | `draftLength` | `0` | Tokens drafted per step; `0` chooses by drafter and placement |
-| `expertCacheMiB` | `-1` | GPU cache for experts in system memory; `-1` lets the engine take all free graphics memory, `0` disables |
+| `expertCacheMiB` | `-1` | GPU cache for experts in system memory; `-1` lets the engine take all free graphics memory, `0` disables it |
 | `expertCpuSharePercent` | `0` | Percent of expert-cache misses the CPU computes instead of uploading them to the GPU |
 | `vramMarginMiB` | `350` | GPU memory left unused |
 | `threads` | `0` | CPU threads; `0` uses the engine default |
 | `idleUnloadMinutes` | `20` | `0` keeps the model loaded |
 | `useGpu` | `true` | `false` runs on the CPU |
 | `promptCacheOnDisk` | `true` | Keep what the model has read on disk across reloads |
-| `kvCache` | `auto` | `f16` is full precision; `q8_0` keeps the context in 8-bit form: about half the graphics memory, slightly different answers; `auto` uses `q8_0` when the model does not fit the GPU whole |
+| `kvCache` | `auto` | `f16` is full precision; `q8_0` takes about half the graphics memory and can change answers slightly; `auto` uses `q8_0` when the model does not fit the GPU whole |
 | `autoDownloadRuntime` | `true` | Download the engine when it is missing |
-| `runtimeDir` | `''` | Use an existing llama.cpp folder instead |
+| `runtimeDir` | `''` | Use an existing llama.cpp folder instead of the managed engine |
 | `extraArgs` | `[]` | Extra `llama-server` arguments, appended last |
+
+## Privacy and security
+
+- **Your prompts stay on your computer.** Models run in a local `llama-server` process. Aistra sends no telemetry and contacts no service of its own.
+- **One download.** The only network request is the engine download from `github.com/ggml-org/llama.cpp` releases, checked against SHA-256 values fixed in this package. Set `autoDownloadRuntime` to `false` and `runtimeDir` to a folder of your own to avoid it.
+- **Local engine only.** The engine listens on `127.0.0.1`, on a free port, and requires a random key created for each start.
+- **Files.** Aistra reads the model folders you configure and writes only under `~/.dsh/aistra`: the engine, settings, logs and the prompt cache. The prompt cache holds what the model has read, which includes your conversations.
+- **Owner only.** The panel's requests are accepted from the DSH owner only.
 
 ## Limits
 
 - One local model runs at a time. A request for a second model fails while the first is still answering.
-- While the engine downloads, the model loads, or a long prompt is read, the chat shows only its normal waiting state. `/aistra` reports the current phase.
 - Images are not sent to local models; DSH replaces them with a text placeholder.
-- The automatic engine download covers Windows x64. Elsewhere, install llama.cpp and set `runtimeDir`.
-- The engine log is `~/.dsh/aistra/logs/engine.log`.
+- A model whose chat template has no tool support can chat, but DSH's tools do not work with it. The model card says so.
+- Condensing a conversation is done by the local model itself and can take a minute or two.
 
-## Measured on an RTX 2070 laptop (8 GB)
+## Troubleshooting
 
-Qwen4-35B-A3B at IQ4_XS (33 GB), Core i7-10875H, 64 GB DDR4-2933, PCIe 3. Tokens per second while writing 400 to 1,200 tokens, thinking off. "Cool" starts with the GPU near 62 °C; "hot" is back-to-back runs with the GPU at its 87 to 93 °C limit.
+| Problem | What to do |
+|---|---|
+| The engine does not download | Check the internet connection and that the disk has room, then send the message again. `/aistra` reports the current phase. |
+| A model is missing from the panel | Choose **Rescan**. A split model is listed only when all its parts are present; the panel names what it skipped and why. |
+| Loading fails | The message under the model's card gives the reason. The engine log is `~/.dsh/aistra/logs/engine.log`. A smaller context window needs less graphics memory. |
+| Answers are slow | Choose a smaller context window, close programs that use graphics memory, and check the temperature in **Aistra model status**. |
 
-| Setup | Context window | Cool | Hot |
-|---|---|---|---|
-| Aistra 0.1: build b13368, full-precision context, 0.6 GB expert cache | 131,072 | 21 | 17 |
-| Aistra 0.2: build b13712, automatic settings (2.1 GB expert cache) | 131,072 | 25 | 20 to 24 |
-| Aistra 0.2, automatic settings (3.2 GB expert cache) | 65,536 | 31 to 34 | not measured |
-| Aistra 0.2, automatic settings (3.7 GB expert cache) | 32,768 | 35 | not measured |
-| Aistra 0.2 with the built-in draft head, 1 token | 65,536 | 28 to 32 | not measured |
-| Aistra 0.2 with the built-in draft head, 2 tokens | 65,536 | 26 to 32 | not measured |
+## Uninstall
 
-Reading a 56,000-token prompt at a 131,072-token window took 79 seconds (713 tokens per second) with Aistra 0.2 and 140 seconds (400 tokens per second) with Aistra 0.1. With that much context held, writing ran at 16 to 19 tokens per second on the hot laptop with either version.
+```sh
+dsh plugin --profile web remove dsh-aistra
+```
 
-Letting the CPU compute half of the cache misses gave 28 to 30 tokens per second cool at 131,072 tokens, and 18 to 22 hot, against 20 to 24 without it.
+Delete `~/.dsh/aistra` to remove the engine, the prompt cache, the logs and the saved settings. Your model files are not touched.
+
+## Development
+
+The package is plain JavaScript with no build step.
+
+| Path | Purpose |
+|---|---|
+| `index.js` | Host half: registers the model provider, the `/aistra` command, the `local_model` tool and the panel's routes |
+| `client.js` | Browser half: the settings panel and the session status entry |
+| `lib/plan.js` | Turns a model, the GPU and the settings into engine arguments |
+| `lib/engine.js` | Starts, watches and stops `llama-server` |
+| `lib/adapter.js` | Translates between DSH requests and the engine's chat API |
+| `lib/runtime.js` | Downloads and verifies the pinned engine build |
+
+To work on a checkout, install it as a link (`dsh plugin --profile web add link:/path/to/dsh-aistra`) and enable the row again after an edit to reload it.
+
+Bug reports and pull requests are welcome at [github.com/w3a11y/dsh-aistra](https://github.com/w3a11y/dsh-aistra/issues). Please include your DSH version, GPU, model file and the engine log.
+
+## License
+
+[MIT](LICENSE). The llama.cpp engine that Aistra downloads is also MIT-licensed and is not part of this package. Model files have their own licenses.
