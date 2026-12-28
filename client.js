@@ -60,7 +60,7 @@ window.__ModuleLoader__.load({
       pill_failed: 'Load failed',
       meterContext: 'Context window',
       meterContextValue: '{used} of {total} tokens',
-      meterContextNote: 'Past {limit} tokens DSH condenses the conversation to keep room for the answer.',
+      meterContextNote: 'DSH condenses the conversation at {limit} tokens at the latest, to keep room for the answer.',
       meterGraphics: 'Graphics memory',
       meterExperts: 'Experts on the graphics card',
       meterExpertsValue: '{percent}% · {cache} GB',

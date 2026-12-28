@@ -14,7 +14,7 @@ Aistra is a community plugin. It is not affiliated with DeepSeek.
 
 | | |
 |---|---|
-| DeepSeek Harness | 0.3.0-rc.5 or newer in the 0.3 series (`engines.dsh` is `^0.3.0-rc.5`) |
+| DeepSeek Harness | 0.3.0-rc.5 or newer in the 0.3 series, or 0.4.0-rc.1 or newer in the 0.4 series |
 | Operating system | Windows x64 for the automatic engine download |
 | Graphics card | NVIDIA with a current driver (the engine uses CUDA 13), or none: models then run on the processor |
 | System memory | About the size of the model file, plus what your other programs need |
@@ -45,7 +45,7 @@ The first load downloads the engine. A large model takes from seconds to several
 In a session that runs on a local model, the **Aistra** entry below the message box names what the model is doing: not loaded, loading, reading the prompt (with a progress bar), answering, or ready. Choose it to open **Aistra model status**, which shows as bars:
 
 - how far the prompt has been read,
-- how full the context window is, and the size at which the conversation is condensed,
+- how full the context window is, and the size at which the conversation is condensed at the latest,
 - graphics memory in use, with the card's load and temperature,
 - the share of the experts held on the graphics card,
 - system memory in use, and the model's part of it.
@@ -76,8 +76,9 @@ The same operations are available as a command and as the `local_model` agent to
 - **Draft model (speculative decoding).** A draft model file (DFlash, DFlash2) placed anywhere under the model folders is paired with its model by name. In `auto` mode Aistra uses it only when the whole model runs on the GPU. With experts in system memory, drafting measured slower in every configuration tried, so it stays off unless you choose it for that model.
 - **Prompt cache on disk.** What the model has read is written to `~/.dsh/aistra/cache`. After a reload, an idle unload or a DSH restart the model continues from it instead of reading again. The file takes about 60 MB for every 1,000 tokens and is skipped when the disk has less than that plus 3 GB free. Turn it off under **Advanced**.
 - **Room for the answer.** An answer has no length cap of its own. Aistra keeps one sixth of the context window free for it, at most 16,384 tokens. A conversation that has grown past that point, or an answer that fills the window while it is written, is reported to DSH as too long. DSH then condenses the conversation with the same model and sends the request again. This uses DSH's compaction plugin, which the standard presets include; without it the request fails with a message that says what to do.
+- **DSH may condense earlier.** From DSH 0.4 its compaction plugin also condenses on its own, by default once a conversation leaves less than 32,768 tokens of the window free: at 32,768 tokens with a 65,536-token window, at 98,304 with 131,072. DSH's instructions and tool list alone can exceed the first figure, so with a 65,536-token window DSH can condense several times without gaining room before it pauses. A window of 131,072 tokens avoids this; so does a lower `headroomTokens` for the model in the `modelPolicies` of `@deepseek-ai/dsh-compaction-basic`.
 - **Idle unload.** The engine stops after 20 idle minutes.
-- **Side requests.** DSH asks the model for a session title while the first prompt is still being read. That request runs in a second slot, so it neither waits nor pushes the conversation out of memory.
+- **Side requests.** When DSH asks the local model for a session title, it does so while the first prompt is still being read. That request runs in a second slot, so it neither waits nor pushes the conversation out of memory.
 
 ## Performance
 
@@ -132,7 +133,8 @@ The panel saves context window, reasoning and draft model for each model, and id
 
 ## Privacy and security
 
-- **Your prompts stay on your computer.** Models run in a local `llama-server` process. Aistra sends no telemetry and contacts no service of its own.
+- **Aistra keeps your prompts on your computer.** Models run in a local `llama-server` process. Aistra sends no telemetry and contacts no service of its own.
+- **DSH itself may use a cloud model for side tasks.** From DSH 0.4, session titles and some other small tasks go to DeepSeek Flash when you are signed in to a DeepSeek account or have saved a DeepSeek API key, even in a session that runs on a local model. To keep them local, set **Default auxiliary model** to your local model in **Settings** > **Models**. Without a DeepSeek account or key they follow the session's model.
 - **One download.** The only network request is the engine download from `github.com/ggml-org/llama.cpp` releases, checked against SHA-256 values fixed in this package. Set `autoDownloadRuntime` to `false` and `runtimeDir` to a folder of your own to avoid it.
 - **Local engine only.** The engine listens on `127.0.0.1`, on a free port, and requires a random key created for each start.
 - **Files.** Aistra reads the model folders you configure and writes only under `~/.dsh/aistra`: the engine, settings, logs and the prompt cache. The prompt cache holds what the model has read, which includes your conversations.
