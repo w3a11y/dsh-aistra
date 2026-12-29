@@ -184,3 +184,7 @@ Bug reports and pull requests are welcome at [github.com/w3a11y/dsh-aistra](http
 ## License
 
 [MIT](LICENSE). The llama.cpp engine that Aistra downloads is also MIT-licensed and is not part of this package. Model files have their own licenses.
+
+## Listing
+
+This project authorizes [DSH Plugin](https://dsh-plugin.org/) to list this repository and display its plugin information.
