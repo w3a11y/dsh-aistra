@@ -25,10 +25,12 @@ Aistra was developed and measured on one Windows laptop with an NVIDIA GPU. On L
 ## Install
 
 ```sh
-dsh plugin --profile web add github:w3a11y/dsh-aistra
+dsh plugin --profile web add dsh-aistra
 ```
 
 Use the name of your own profile in place of `web`; DSH Desktop uses `desktop`. In DSH Desktop you can also ask the agent to install the package. The package is plain JavaScript with no dependencies and no install scripts, so nothing is built or run at install time.
+
+To install from source instead of npm, use `github:w3a11y/dsh-aistra` in place of `dsh-aistra`.
 
 ## Use it
 
