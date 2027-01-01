@@ -35,7 +35,10 @@ function statusText(state, settings) {
   if (status.download) {
     lines.push(`Downloading the engine: ${status.download.receivedMiB} of ${status.download.totalMiB} MB. This happens once.`)
   } else if (status.loading) {
-    lines.push(`Loading ${status.loading.name}: ${seconds(status.loading.since)} so far. A large file loads in seconds when recently used and in several minutes otherwise.`)
+    const compiling = status.gpuCode?.parts > 0
+      ? ` The graphics driver is compiling the engine's GPU code (${status.gpuCode.parts} parts done), which happens once after a driver or engine update and can take a few minutes.`
+      : status.gpuCode?.firstRun ? ' This is the first start since the graphics driver or the engine changed, so the graphics card\'s code is compiled once, which can take a few minutes.' : ''
+    lines.push(`Loading ${status.loading.name}: ${seconds(status.loading.since)} so far. A large file loads in seconds when recently used and in several minutes otherwise.${compiling}`)
   } else if (status.loaded && status.reading) {
     lines.push(`${status.loaded.modelName} is reading the prompt: ${status.reading.processed} of ${status.reading.total} tokens.`)
   } else if (status.loaded && status.activeRequests > 0) {

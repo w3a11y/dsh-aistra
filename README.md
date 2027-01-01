@@ -42,6 +42,8 @@ To install from source instead of npm, use `github:w3a11y/dsh-aistra` in place o
 
 The first load downloads the engine. A large model takes from seconds to several minutes to load. Its first answer starts after it has read DSH's instructions and tool list, which are about 42,000 tokens with the default preset and can take a minute or more.
 
+**The first start after a graphics driver update is slow, once.** On some NVIDIA cards, the GeForce RTX 20 series among them, the driver compiles the engine's graphics code the first time it is used and keeps the result. On the test laptop that took about four minutes: two while loading and two before the first answer. During it the model's memory is already in use and nothing else seems to happen. Aistra shows **Preparing graphics card** and counts the compiled parts. Later starts take seconds, until the driver or the engine changes again.
+
 ### Model status in a session
 
 In a session that runs on a local model, the **Aistra** entry below the message box names what the model is doing: not loaded, loading, reading the prompt (with a progress bar), answering, or ready. Choose it to open **Aistra model status**, which shows as bars:
@@ -156,6 +158,7 @@ The panel saves context window, reasoning and draft model for each model, and id
 | The engine does not download | Check the internet connection and that the disk has room, then send the message again. `/aistra` reports the current phase. |
 | A model is missing from the panel | Choose **Rescan**. A split model is listed only when all its parts are present; the panel names what it skipped and why. |
 | Loading fails | The message under the model's card gives the reason. The engine log is `~/.dsh/aistra/logs/engine.log`. A smaller context window needs less graphics memory. |
+| Loading seems stuck with the memory already full | After a graphics driver update the driver compiles the engine's graphics code once, which takes a few minutes. Let it finish: cancelling keeps the parts already compiled, but the load starts over. |
 | Answers are slow | Choose a smaller context window, close programs that use graphics memory, and check the temperature in **Aistra model status**. |
 
 ## Uninstall

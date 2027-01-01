@@ -37,6 +37,8 @@ window.__ModuleLoader__.load({
       engineDownload: 'Downloading the engine. This happens once.',
       engineDownloadProgress: '{received} of {total} MB',
       engineLoadingNote: 'Recently used files load in seconds; others can take several minutes.',
+      engineGpuCodeFirst: 'This is the first start since the graphics driver or the engine changed. The graphics card\'s code is prepared once, which can take a few minutes. Later starts take seconds.',
+      engineGpuCodeParts: 'Preparing the graphics card\'s code: {parts} parts done so far. This happens once after a graphics driver or engine update and can take a few minutes.',
       barDownload: 'Engine download',
       barLoading: 'Loading model',
       engineReading: 'Reading the prompt.',
@@ -54,6 +56,7 @@ window.__ModuleLoader__.load({
       pill_answering: 'Answering',
       pill_reading: 'Reading prompt {percent}%',
       pill_loading: 'Loading model',
+      pill_preparing: 'Preparing graphics card',
       pill_download: 'Downloading engine {percent}%',
       pill_downloadUnknown: 'Downloading engine',
       pill_reload: 'Reload needed',
@@ -272,6 +275,27 @@ select.aistra-input { appearance: none; padding-right: 32px; background-image: u
         h('div', { className: 'aistra-grid' }, tiles))
     }
 
+    // How long after the last compiled part the engine still counts as compiling GPU code.
+    const GPU_CODE_RECENT_MS = 60_000
+
+    /**
+     * The graphics driver compiles the engine's GPU code once per driver and engine version.
+     * While that explains a wait, this says how: 'active' when parts were compiled just now (or
+     * at all during a load), 'expected' on the first start with this driver.
+     */
+    function gpuCodeState(data) {
+      const code = data.engine.gpuCode
+      if (!code) return undefined
+      if (code.parts > 0 && (data.engine.loading || data.now - code.at < GPU_CODE_RECENT_MS)) return 'active'
+      return code.firstRun ? 'expected' : undefined
+    }
+
+    function gpuCodeNote(t, data) {
+      const state = gpuCodeState(data)
+      if (state === 'active') return t('engineGpuCodeParts', { parts: data.engine.gpuCode.parts })
+      return state === 'expected' ? t('engineGpuCodeFirst') : undefined
+    }
+
     /** What the engine is doing, as one state with the text and progress the status entry shows. */
     function engineSummary(t, data) {
       const engine = data.engine
@@ -280,11 +304,12 @@ select.aistra-input { appearance: none; padding-right: 32px; background-image: u
         const fraction = total > 0 ? engine.download.receivedMiB / total : undefined
         return { state: 'download', dot: 'busy', progress: true, fraction, text: fraction === undefined ? t('pill_downloadUnknown') : t('pill_download', { percent: Math.round(fraction * 100) }) }
       }
-      if (engine.loading) return { state: 'loading', dot: 'busy', progress: true, text: t('pill_loading') }
+      const preparing = gpuCodeState(data) === 'active'
+      if (engine.loading) return { state: 'loading', dot: 'busy', progress: true, text: t(preparing ? 'pill_preparing' : 'pill_loading') }
       if (engine.loaded) {
         if (engine.reading) {
           const fraction = engine.reading.total > 0 ? engine.reading.processed / engine.reading.total : 0
-          return { state: 'reading', dot: 'busy', progress: true, fraction, text: t('pill_reading', { percent: Math.floor(fraction * 100) }) }
+          return { state: 'reading', dot: 'busy', progress: true, fraction, text: preparing ? t('pill_preparing') : t('pill_reading', { percent: Math.floor(fraction * 100) }) }
         }
         if (engine.activeRequests > 0) return { state: 'answering', dot: 'busy', text: t('pill_answering') }
         if (engine.loaded.needsReload) return { state: 'reload', dot: 'on', text: t('pill_reload') }
@@ -314,7 +339,7 @@ select.aistra-input { appearance: none; padding-right: 32px; background-image: u
       }
       if (engine.loading) {
         const seconds = Math.max(0, Math.round((data.now - engine.loading.since) / 1000))
-        return meter('loading', t('barLoading'), `${seconds} s`, 0, { indeterminate: true, tone: 'none', note: t('engineLoadingNote') })
+        return meter('loading', t('barLoading'), `${seconds} s`, 0, { indeterminate: true, tone: 'none', note: gpuCodeNote(t, data) ?? t('engineLoadingNote') })
       }
       return null
     }
@@ -341,7 +366,7 @@ select.aistra-input { appearance: none; padding-right: 32px; background-image: u
       if (progress) rows.push(progress)
       if (loaded && engine.reading) {
         rows.push(meter('reading', t('barReading'), t('engineReadingProgress', { processed: engine.reading.processed.toLocaleString(), total: engine.reading.total.toLocaleString() }),
-          engine.reading.total > 0 ? engine.reading.processed / engine.reading.total : 0, { tone: 'none' }))
+          engine.reading.total > 0 ? engine.reading.processed / engine.reading.total : 0, { tone: 'none', note: gpuCodeNote(t, data) }))
       }
 
       if (loaded) {
